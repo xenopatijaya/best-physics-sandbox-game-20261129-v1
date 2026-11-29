@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>SPANSMITH — Build it, break it, build it better</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #101820; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef3f7; }
+  #stage { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; background: #7ec3ee; box-shadow: 0 0 0 1px #00000055; }
+
+  /* Top bar: title, level, budget, stars, score */
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0; height: 52px;
+    display: flex; align-items: center; gap: 18px; padding: 0 16px;
+    background: rgba(16, 28, 40, 0.92); border-bottom: 2px solid #2f7fc2;
+    font-size: 17px; z-index: 5;
+  }
+  #topbar .title { font-size: 22px; font-weight: 900; letter-spacing: 2px; color: #ffd23e; }
+  #topbar .title span { color: #7ec3ee; }
+  #level-name { font-weight: 700; color: #fff; }
+  #budget-wrap { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  #budget-bar { width: 220px; height: 16px; background: #24384a; border-radius: 8px; overflow: hidden; border: 1px solid #4a657c; }
+  #budget-fill { height: 100%; width: 0%; background: #3fae5a; transition: width 0.2s; }
+  #budget-fill.over { background: #e5382a; }
+  #budget-text { font-weight: 700; min-width: 110px; }
+  #stars, #score { font-weight: 800; color: #ffd23e; white-space: nowrap; }
+
+  /* Left toolbar */
+  #toolbar {
+    position: absolute; left: 10px; top: 64px; z-index: 5;
+    display: flex; flex-direction: column; gap: 8px; width: 118px;
+  }
+  #toolbar button {
+    min-height: 46px; border: 2px solid #4a657c; border-radius: 10px;
+    background: rgba(16, 28, 40, 0.92); color: #eef3f7;
+    font-size: 15px; font-weight: 700; cursor: pointer; text-align: left; padding: 6px 10px;
+  }
+  #toolbar button:hover { border-color: #7ec3ee; }
+  #toolbar button.active { background: #2f7fc2; border-color: #ffd23e; color: #fff; }
+  #toolbar button .key { float: right; opacity: 0.65; font-size: 12px; }
+  #tool-test { background: #2e8b3d !important; border-color: #7ee2a0 !important; font-size: 17px !important; }
+  #tool-test:hover { background: #37a047 !important; }
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+  /* Bottom bar */
+  #bottombar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 46px; z-index: 5;
+    display: flex; align-items: center; gap: 14px; padding: 0 16px;
+    background: rgba(16, 28, 40, 0.92); border-top: 2px solid #2f7fc2; font-size: 16px;
+  }
+  #mode-label { font-weight: 900; letter-spacing: 1px; color: #7ee2a0; min-width: 74px; }
+  #mode-label.testing { color: #ffb02e; }
+  #hint { flex: 1; color: #cfe0ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hint.warn { color: #ff6b5e; font-weight: 800; }
+  #bottombar button {
+    border: 2px solid #4a657c; border-radius: 8px; background: #1c2b3a; color: #eef3f7;
+    font-size: 14px; font-weight: 700; padding: 6px 12px; cursor: pointer; min-height: 34px;
+  }
+  #bottombar button:hover { border-color: #7ec3ee; }
+  #bottombar button.active { background: #2f7fc2; border-color: #ffd23e; }
+  #beams-count { opacity: 0.85; font-size: 14px; white-space: nowrap; }
+
+  /* Result banner */
+  #banner {
+    position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 6;
+    text-align: center; padding: 22px 44px; border-radius: 16px; min-width: 420px;
+    background: rgba(16, 28, 40, 0.94); border: 3px solid #ffd23e;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  }
+  #banner.win { border-color: #3fae5a; }
+  #banner.lose { border-color: #e5382a; }
+  .banner-big { font-size: 44px; font-weight: 900; letter-spacing: 1px; }
+  #banner.win .banner-big { color: #7ee2a0; }
+  #banner.lose .banner-big { color: #ff6b5e; }
+  .banner-sub { font-size: 19px; margin-top: 8px; color: #dfe9f2; }
+  .hidden { display: none !important; }
+
+  /* Menu overlay */
+  #menu {
+    position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 18, 26, 0.82);
+  }
+  #menu-card {
+    background: #16242f; border: 3px solid #2f7fc2; border-radius: 18px; padding: 30px 38px;
+    width: 620px; max-width: 92vw; text-align: center;
+  }
+  #menu-card h1 { font-size: 46px; letter-spacing: 4px; color: #ffd23e; }
+  #menu-card h1 span { color: #7ec3ee; }
+  #menu-card p.tag { font-size: 18px; color: #cfe0ee; margin: 8px 0 20px; }
+  #menu-card .levels { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  #menu-card button.level {
+    border: 2px solid #4a657c; border-radius: 10px; background: #1c2b3a; color: #fff;
+    font-size: 17px; font-weight: 700; padding: 10px 14px; cursor: pointer; text-align: left;
+  }
+  #menu-card button.level:hover { border-color: #ffd23e; background: #2f7fc2; }
+  #menu-card button.level .meta { float: right; opacity: 0.75; font-size: 14px; font-weight: 600; }
+  #btn-sandbox { background: #2e8b3d !important; border-color: #7ee2a0 !important; }
+  #menu-card .controls { font-size: 14px; color: #9db4c6; line-height: 1.7; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="topbar">
+    <div class="title">SPAN<span>SMITH</span></div>
+    <div id="level-name">Level 1 — First Span</div>
+    <div id="budget-wrap">
+      <span>Budget</span>
+      <div id="budget-bar"><div id="budget-fill"></div></div>
+      <span id="budget-text">$0 / $400</span>
+    </div>
+    <div id="stars">★ 0/15</div>
+    <div id="score">Score 0</div>
+  </div>
+
+  <div id="toolbar">
+    <button id="tool-wood"><span class="swatch" style="background:#b07a3e"></span>Wood <span class="key">1</span></button>
+    <button id="tool-steel"><span class="swatch" style="background:#9aa7b5"></span>Steel <span class="key">2</span></button>
+    <button id="tool-cable"><span class="swatch" style="background:#c9a35a"></span>Cable <span class="key">3</span></button>
+    <button id="tool-erase">⌫ Erase <span class="key">E</span></button>
+    <button id="tool-undo">↩ Undo <span class="key">^Z</span></button>
+    <button id="tool-clear">✕ Clear</button>
+    <button id="tool-ball">🏗 Ball <span class="key">B</span></button>
+    <button id="tool-quake">🌋 Quake <span class="key">Q</span></button>
+    <button id="tool-test">▶ TEST <span class="key">Space</span></button>
+  </div>
+
+  <div id="bottombar">
+    <span id="mode-label">BUILD</span>
+    <span id="hint">Drag to place a beam — Space to test</span>
+    <span id="beams-count">0 beams · 0 broken</span>
+    <span id="zoom-label">100%</span>
+    <button id="btn-stress" class="active">Stress: ON</button>
+    <button id="btn-pause">⏸ Pause</button>
+    <button id="btn-sound">🔊 Sound</button>
+    <button id="btn-restart">↻ Restart</button>
+    <button id="btn-next">Next ▶</button>
+    <button id="btn-menu">☰ Menu</button>
+  </div>
+
+  <div id="banner" class="hidden"></div>
+
+  <div id="menu">
+    <div id="menu-card">
+      <h1>SPAN<span>SMITH</span></h1>
+      <p class="tag">Build it. Break it. Build it better.</p>
+      <div class="levels">
+        <button class="level" data-level="l1">Level 1 — First Span <span class="meta">6 m gap · $400</span></button>
+        <button class="level" data-level="l2">Level 2 — Long Haul <span class="meta">9.5 m gap · $650</span></button>
+        <button class="level" data-level="l3">Level 3 — High Tower <span class="meta">7.5 m tower · quake · $500</span></button>
+        <button class="level" data-level="l4">Level 4 — Heavy Load <span class="meta">7.5 m gap · heavy truck · $550</span></button>
+        <button class="level" data-level="l5">Level 5 — Storm Pass <span class="meta">8.5 m gap · quake mid-cross · $600</span></button>
+        <button class="level" id="btn-sandbox">Free Sandbox <span class="meta">unlimited · wrecking ball</span></button>
+      </div>
+      <p class="controls">
+        Drag from an anchor to place a beam · 1/2/3 wood, steel, cable · E erase · Space test ·
+        Q quake · B wrecking ball · R restart · P pause · M mute · wheel zooms · arrow keys nudge a beam end
+      </p>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
